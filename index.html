@@ -27,6 +27,22 @@ small{color:var(--sub);display:block}
 .bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:4px 0 8px}
 .bar i{display:block;height:100%;background:var(--blue)}
 nav[hidden]{display:none}
+.drive{animation:drive 1.8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes drive{from{transform:translateX(-170px)}}
+.pop{animation:pop 1s .5s both;transform-origin:255px 160px}
+@keyframes pop{from{transform:scale(0)}70%{transform:scale(1.08)}}
+.rise{animation:rise 2s both}
+@keyframes rise{from{transform:translateY(90px)}}
+.twinkle{animation:twinkle 2s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.drive,.pop,.rise,.twinkle{animation:none}}
+textarea{width:100%;margin-top:8px;font:12px monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.petal{position:fixed;top:-20px;width:10px;height:14px;border-radius:50% 0;pointer-events:none;z-index:20;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
+.sway{animation:sway 3.5s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sway{50%{transform:rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.sway{animation:none}}
+nav button{font-size:13px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:0 8px env(safe-area-inset-bottom,0px)}
 nav button{border:0;margin:0;background:none;color:var(--sub);padding:14px 0}
 nav button[aria-current=true]{color:var(--teal);font-weight:700}
@@ -44,6 +60,22 @@ h2{display:flex;align-items:center;gap:6px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .chips button{margin:0;padding:8px 2px}.chips button[aria-pressed=true]{background:var(--teal);color:var(--on);font-weight:700}
+
+:root{--bg:#f4f5f7;--card:#fff;--ink:#202b3c;--sub:#5f6b7a;--line:#e3e6ec;--teal:#101a2a;--on:#fff;--sun:#87600a;--red:#b23b34;--blue:#2f5a8f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1420;--card:#182235;--ink:#e8ecf2;--sub:#a3aebf;--line:#2b374d;--teal:#d9a441;--on:#101a2a;--sun:#e2b45c;--red:#ee8178;--blue:#8fb0de}}
+:root[data-theme=dark]{--bg:#0e1420;--card:#182235;--ink:#e8ecf2;--sub:#a3aebf;--line:#2b374d;--teal:#d9a441;--on:#101a2a;--sun:#e2b45c;--red:#ee8178;--blue:#8fb0de}
+body{background:var(--bg);font-variant-numeric:tabular-nums}
+main{padding:20px 18px 110px}
+h2{font-size:15px;margin:28px 0 10px;letter-spacing:.04em}
+.box{border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(16,26,42,.06)}
+.hero{background:#101a2a;border:1px solid #2b374d;border-top:3px solid #d9a441;border-radius:16px;box-shadow:0 10px 24px rgba(16,26,42,.18);padding:24px}
+.hero b{letter-spacing:-.01em;margin:6px 0}.hero.bad{background:#6e2520}
+.hero .bar{height:6px}.hero .bar i{background:#d9a441}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--sub)}
+.tile b{color:var(--ink);font-size:18px;margin-top:4px}
+.chips button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;font-size:14px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;font-size:11px}
 </style>
 </head>
 <body>
@@ -68,30 +100,97 @@ function calc(){
  const days=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
  return{m,today,day:d.getDate(),logs,spent,todaySpent,bills,left,days,can:(left+todaySpent)/days-todaySpent}
 }
+const room=()=>Math.max(0,S.income/3-(S.debt||0));
+const note='<small>仅限参考，实际以银行批准为准。</small>';
+const field=(k,t,v)=>`<label><small>${t}</small><input type="number" inputmode="decimal" min="0" data-k="${k}" value="${v||''}"></label>`;
+function result(kind){
+ if(!S.income)return '请先到“本月”填写每月收入。';
+ if(kind==='rent')return `每月租金上限约<h2>${rm(Math.min(S.income*.3,room()))}</h2>`+note;
+ const x=S[kind]||{},m=room(),r=x.rate/1200,n=Math.round(x.years*12),max=kind==='car'?9:35;
+ if(!(x.rate>0&&n>0))return '填写年数和有效利率后，这里会显示结果。';
+ if(x.years>max)return `年数请填 ${max} 年以内。`;
+ if(!m)return '已有月供已达到参考上限，建议先减少还款。'+note;
+ const price=m*(1-Math.pow(1+r,-n))/r+(x.down||0);
+ let h=`${kind==='car'?'车价':'房价'}上限约<h2>${rm(price)}</h2>每月供款约 ${rm(m)}`;
+ if(kind==='house')h+=`<br>估计头期款（约 10%）：${rm(price*.1)}${(x.down||0)<price*.1?'<br><strong style="color:var(--red)">你填的头期款可能不够，实际能买的房价会更低。</strong>':''}`;
+ else h+='<br><small>另外要预留油费、保险和路税。</small>';
+ return h+note
+}
+const loanBox=kind=>{const x=S[kind]||{};return field(kind+'.down','头期款 (RM)',x.down)+field(kind+'.years','还款年数',x.years)+field(kind+'.rate','有效年利率 EIR (%)',x.rate)+`<div class="box" id="r_${kind}" aria-live="polite">${result(kind)}</div>`};
+const debtBox=()=>`<div class="box">每月收入：${rm(S.income)}${field('debt','已有月供（信用卡、学贷等，每月还多少）',S.debt)}<small>参考算法：所有月供合计不超过收入的三分之一。车和房都要买的话，两笔月供要加在一起算。</small></div>`;
+const svg=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const catIcons=['M5 3v7a3 3 0 0 0 6 0V3M8 3v18M19 21V3c-3 2-4 6-3 11h3','M4 16v-5l2-5h12l2 5v5H4zM4 11h16M7 16v3M17 16v3','M5 8h14l-1 13H6L5 8zM9 8a3 3 0 0 1 6 0','M4 5h16v14H4zM10 9l5 3-5 3z','M9 4h6v5h5v6h-5v5H9v-5H4V9h5z','M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'];
+const navIcons={home:'M4 11l8-7 8 7M6 10v10h12V10',bills:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',month:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',car:catIcons[1],house:'M4 21V9l8-6 8 6v12zM10 21v-6h4v6'};
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function garden(c){
+ const days=new Set([...S.logs.map(l=>l.d),...(S.zero||[])]),n=days.size;
+ const d=new Date();if(!days.has(c.today))d.setDate(d.getDate()-1);
+ let run=0;while(days.has(dayKey(d))){run++;d.setDate(d.getDate()-1)}
+ const lv=n>=14?3:n>=7?2:n>=1?1:0,next=[1,7,14][lv];
+ const leaf='<path d="M60 92C44 92 38 82 38 76c14 0 22 6 22 16zM60 80c16 0 22-10 22-16-14 0-22 6-22 16z" fill="#24865b"/>';
+ const art=['<ellipse cx="60" cy="104" rx="9" ry="6" fill="#a9743f"/>','<path d="M60 108V72" stroke="#24865b" stroke-width="4"/>'+leaf,'<path d="M60 108V46" stroke="#24865b" stroke-width="4"/>'+leaf+'<path d="M60 24c14 10 14 24 0 28-14-4-14-18 0-28z" fill="#d9a441"/>','<path d="M60 108V46" stroke="#24865b" stroke-width="4"/>'+leaf+[0,60,120,180,240,300].map(a=>`<ellipse cx="60" cy="24" rx="10" ry="18" fill="#d9a441" transform="rotate(${a} 60 40)"/>`).join('')+'<circle cx="60" cy="40" r="10" fill="#b23b34"/>'][lv];
+ return `<h2>我的存钱花园</h2><div class="box" style="text-align:center"><svg viewBox="0 0 120 120" width="140" role="img" aria-label="花的成长阶段" class="sway">${art}<path d="M30 108h60" stroke="#7d8aa0" stroke-width="3"/></svg><p><b>${['一颗种子','发芽了','结花苞了','开花了'][lv]}</b><br>已记录 ${n} 天，连续 ${run} 天</p><small>${lv<3?`再记录 ${next-n} 天，花会长大。`:'你的花开了，继续保持。'}</small>${days.has(c.today)?'':'<button data-do="zero">今天没花钱，打卡</button>'}</div>`
+}
+function score(c){
+ if(!S.income)return '';
+ const parts=[[Math.round(Math.min(1,S.save/S.income/.2)*40),40,'试着把收入的 20% 存起来。'],[c.left>=0?30:0,30,'这个月超支了，先暂停非必要的购物。'],[(S.debt||0)<=S.income/3?30:0,30,'月供超过收入三分之一，先别增加新贷款。']];
+ const total=parts.reduce((a,p)=>a+p[0],0),low=parts.filter(p=>p[0]<p[1])[0];
+ return `<h2>财务健康分</h2><div class="box"><b style="font-size:34px">${total}</b> / 100<div class="bar"><i style="width:${total}%;background:#d9a441"></i></div><p>${low?low[2]:'目前状态很好。'}</p><small>仅限参考。按存钱比例、是否超支、月供高低计算。</small></div>`
+}
+function party(){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ for(let i=0;i<28;i++){const p=document.createElement('i');p.className='petal';p.style.left=Math.random()*100+'vw';p.style.background=['#d9a441','#24865b','#b23b34','#2f5a8f'][i%4];p.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(p);setTimeout(()=>p.remove(),2200)}
+}
+function clean(o){
+ const n=v=>Math.max(0,Number(v)||0),t=v=>String(v||'').slice(0,60),loan=x=>x?{down:n(x.down),years:n(x.years),rate:n(x.rate)}:undefined;
+ if(!o||!Array.isArray(o.logs)||!Array.isArray(o.bills))throw 0;
+ return{income:n(o.income),save:n(o.save),target:n(o.target),saved:n(o.saved),debt:n(o.debt),goal:t(o.goal),name:t(o.name),photo:/^data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]+$/.test(o.photo)?o.photo:'',car:loan(o.car),house:loan(o.house),
+ zero:(o.zero||[]).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)),
+ logs:o.logs.filter(l=>/^\d{4}-\d\d-\d\d$/.test(l.d)).map(l=>({id:n(l.id),d:l.d,a:n(l.a),c:t(l.c),n:t(l.n)})),
+ bills:o.bills.map(b=>({id:n(b.id),n:t(b.n),a:n(b.a),due:n(b.due),paid:Object.fromEntries(Object.entries(b.paid||{}).map(([k,v])=>[k,n(v)]))}))}
+}
+function price(kind){const x=S[kind]||{},m=room(),r=x.rate/1200,n=Math.round(x.years*12);if(!S.income||!(x.rate>0&&n>0)||x.years>(kind==='car'?9:35))return null;return m?m*(1-Math.pow(1+r,-n))/r+(x.down||0):0}
+function town(c){
+ const car=price('car'),home=price('house'),h=new Date().getHours(),night=h<7||h>=19;
+ const lv=(v,a,b)=>!v?0:v<a?1:v<b?2:3,hl=lv(home,200000,500000),cl=lv(car,40000,90000);
+ const win=(x,y)=>`<rect x="${x}" y="${y}" width="14" height="14" rx="2" fill="${night?'#ffd978':'#dff1ff'}"/>`;
+ const house=[`<path d="M215 160v-50l40-32 40 32v50z" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><text x="255" y="135" font-size="30" fill="#fff" text-anchor="middle">?</text>`,
+  `<rect x="228" y="75" width="60" height="85" fill="#c9784a"/>${[85,108,131].map(y=>win(238,y)+win(264,y)).join('')}`,
+  `<path d="M208 160v-55l45-32 45 32v55z" fill="#f1e3c6"/><path d="M200 108l53-40 53 40z" fill="#b23b34"/>${win(222,118)}${win(270,118)}<rect x="244" y="130" width="18" height="30" fill="#7a4b2b"/>`,
+  `<rect x="190" y="95" width="140" height="65" fill="#fdf6e6"/><path d="M180 98l80-48 80 48z" fill="#101a2a"/>${[202,230,276,304].map(x=>win(x,112)).join('')}<rect x="250" y="128" width="20" height="32" fill="#d9a441"/>`][hl];
+ const wheels='<circle cx="28" cy="32" r="10" fill="#111"/><circle cx="80" cy="32" r="10" fill="#111"/><circle cx="28" cy="32" r="4" fill="#ccc"/><circle cx="80" cy="32" r="4" fill="#ccc"/>';
+ const body=['','<path d="M12 32V18l20-14h36l16 16 12 4v8z" fill="#24865b"/>','<path d="M4 32V19l24-3 16-13h28l18 14 16 4v11z" fill="#2f5a8f"/>','<path d="M6 32V6q0-6 8-6h58l18 15 14 4v13z" fill="#d9a441"/>'][cl];
+ const ride=cl?body+wheels:'<path d="M8 32V18l22-3 14-12h28l16 13 14 4v12z" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><text x="56" y="27" font-size="20" fill="#fff" text-anchor="middle">?</text>';
+ const stars=night?[[30,30],[90,55],[150,22],[205,40],[320,30]].map(p=>`<circle class="twinkle" cx="${p[0]}" cy="${p[1]}" r="2" fill="#fff"/>`).join(''):'';
+ const money=v=>v==null?'点我解锁':'约 RM '+Math.round(v).toLocaleString();
+ return `<h2>${esc(S.name||'我')}的能力小镇</h2><div class="box" style="padding:0;overflow:hidden"><svg viewBox="0 0 360 220" width="100%" role="img" aria-label="代表房子和车子购买能力的小镇" style="display:block"><rect width="360" height="220" fill="${night?'#1b2550':'#8ecbea'}"/><circle class="rise" cx="55" cy="52" r="24" fill="${night?'#f4f1d8':'#ffc94a'}"/>${stars}<path d="M0 150Q90 110 190 150T360 140v80H0z" fill="${night?'#1f5a45':'#5cae73'}"/><g class="pop">${house}</g><rect y="176" width="360" height="44" fill="#444b5a"/><path d="M0 198h360" stroke="#fff" stroke-width="3" stroke-dasharray="20 16"/><g transform="translate(50 158)"><g class="drive">${ride}</g></g></svg></div><div class="grid"><button data-tab="car">车子<br><b>${money(car)}</b></button><button data-tab="house">房子<br><b>${money(home)}</b></button></div><p><small>${S.save?`照计划存下去，一年后你会多 ${rm(S.save*12)}。`:'填上每月存钱，看看一年后有多少。'}小镇图案和金额仅限参考。</small></p>`
+}
 const views={
+car(){return `<h2>买车</h2>${debtBox()}<div class="box">${loanBox('car')}</div>`},
+house(){return `${debtBox()}<h2>租屋</h2><div class="box" id="r_rent">${result('rent')}</div><h2>买房</h2><div class="box">${loanBox('house')}</div>`},
 guide(){
 const head=(t,d)=>`<div class="hero" style="margin-top:6vh">新手教程 第 ${step} 步，共 3 步<b style="font-size:26px">${t}</b>${d}</div><div class="box">`;
 if(step===1)return head('你一个月有多少钱？','填每月收入，工资加副业都算。')+`<input id="g" type="number" inputmode="decimal" placeholder="例如 3000" value="${S.income||''}"><p id="gm" role="alert"></p><button class="go" data-do="gnext">下一步</button><button data-do="gskip">以后再填</button></div>`;
 if(step===2)return head('这个月想存多少？','先留起来，剩下的才拿来花。不存可以填 0。')+`<input id="g" type="number" inputmode="decimal" placeholder="例如 500" value="${S.save||''}"><p id="gm" role="alert"></p><button class="go" data-do="gnext">下一步</button><button data-do="gback">上一步</button></div>`;
-return head('设置好了','接下来这样用：')+`<p>🏠 <b>今天</b>：花钱后记一笔，看今天还能花多少。</p><p>🧾 <b>账单</b>：加上水电费、Netflix、Spotify。</p><p>📅 <b>本月</b>：看总结，设定存钱目标。</p><button class="go" data-do="gnext">开始使用</button><button data-do="gback">上一步</button></div>`},
+return head('设置好了','接下来这样用：')+`<p><b>今天</b>：花钱后记一笔，看今天还能花多少。</p><p><b>账单</b>：加上水电费、Netflix、Spotify。</p><p><b>本月</b>：看总结，设定存钱目标。</p><button class="go" data-do="gnext">开始使用</button><button data-do="gback">上一步</button></div>`},
 welcome(){const set=editing||!S.name;
-return `<div class="hero" style="text-align:center;margin-top:8vh">${S.photo?`<img src="${esc(S.photo)}" alt="我的图片" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:4px solid #fff">`:'<div style="font-size:80px">👛</div>'}<b style="font-size:28px">${S.name?esc(S.name):'欢迎'}</b>的钱包日记</div>
+return `<div class="hero" style="text-align:center;margin-top:8vh">${S.photo?`<img src="${esc(S.photo)}" alt="我的图片" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:4px solid #fff">`:''}<b style="font-size:28px">${S.name?esc(S.name):'欢迎'}</b>的钱包日记</div>
 <div class="box">${set?`<label><small>你的名字</small><input id="me" maxlength="30" value="${esc(S.name||'')}"></label><label><small>选一张图片（可不选）</small><input id="pic" type="file" accept="image/*"></label><button class="go" data-do="saveme">保存并进入</button>`:'<button class="go" data-do="enter">进入 →</button><button data-do="editme">改名字或图片</button><button data-do="tour">看新手教程</button>'}</div>`},
 home(c){
-const ic=['🍜','🚗','🛍️','🎬','💊','📦'],col=['#e8743b','#3d7fd9','#d9468f','#8b5cf6','#1f9d6b','#8a94a6'];
+const ic=catIcons.map(svg),col=['#101a2a','#2f5a8f','#d9a441','#24865b','#7d8aa0','#b8c0cc'];
 const sums=cats.map(k=>c.logs.filter(l=>l.c===k).reduce((a,l)=>a+l.a,0));
 let at=0;const parts=sums.map((v,i)=>{const from=at;at+=c.spent?v/c.spent*100:0;return `${col[i]} ${from}% ${at}%`}).join(',');
 const usable=S.income-S.save-c.bills,used=usable>0?Math.min(100,c.spent/usable*100):0;
 const due=S.bills.filter(b=>b.paid[c.m]==null).sort((a,b)=>a.due-b.due).slice(0,3);
 const goal=S.target?Math.min(100,S.saved/S.target*100):0;
-return `<div class="hero ${S.income&&c.can<0?'bad':''}">✨ 今天还可以花<b>${S.income?rm(c.can):'RM —'}</b>${S.income?`本月还剩 ${rm(c.left)}，还有 ${c.days} 天<div class="bar"><i style="width:${used}%"></i></div>可用预算已花 ${Math.round(used)}%`:'先到“本月”填写收入'}</div>
-<div class="grid">${[['💰 收入',S.income,'#16704c'],['💸 支出',c.spent,'#b4471b'],['🧾 账单',c.bills,'#2861ad'],['🐷 存钱',S.save,'#87600a']].map(t=>`<div class="tile" style="background:${t[2]}">${t[0]}<b>${rm(t[1])}</b></div>`).join('')}</div>
-<h2>✏️ 记一笔</h2><div class="box"><div class="chips">${cats.map((k,i)=>`<button data-do="cat" data-i="${i}" aria-pressed="${i===pick}">${ic[i]} ${k}</button>`).join('')}</div><input id="a" type="number" inputmode="decimal" placeholder="金额 (RM)"><input id="n" placeholder="备注（可不填）"><button class="go" data-do="add">记下来</button></div>
-<h2>📊 钱花在哪</h2><div class="box"><div class="donut" style="background:conic-gradient(${c.spent?parts:'var(--line) 0 100%'})"><span>${rm(c.spent)}</span></div>${sums.map((v,i)=>v?`<div class="row"><span><i class="dot" style="background:${col[i]}"></i>${cats[i]}</span><span>${rm(v)}</span></div>`:'').join('')||'记第一笔后，这里会出现彩色图表。'}</div>
-<h2>⏰ 还没付的账单</h2><div class="box">${due.map(b=>`<div class="row"><span>${esc(b.n)}<small>每月 ${b.due} 号</small></span><span>${rm(b.a)}</span></div>`).join('')||'目前没有未付账单。到“账单”可以添加。'}</div>
-<h2>🎯 ${S.goal?esc(S.goal):'我的目标'}</h2><div class="box">${S.target?`已存 ${rm(S.saved)} / ${rm(S.target)}<div class="bar"><i style="width:${goal}%;background:linear-gradient(90deg,#f0a32f,#e0559a)"></i></div>完成 ${Math.floor(goal)}%`:'到“本月”设置一个想达成的目标。'}</div>
-<h2>🛒 买之前问一下</h2><div class="box"><input id="p" type="number" inputmode="decimal" placeholder="想买的东西多少钱？"><button data-do="ask">能买吗</button><p id="ans" role="status"></p></div>
-<h2>🗒️ 本月记录</h2><div class="box">${c.logs.slice().reverse().map(l=>`<div class="row"><span>${ic[cats.indexOf(l.c)]||''} ${esc(l.c)} ${esc(l.n)}<small>${l.d}</small></span><span>${rm(l.a)} <button data-do="del" data-i="${l.id}">删除</button></span></div>`).join('')||'还没有记录。'}</div>`},
+return `${town(c)}<div class="hero ${S.income&&c.can<0?'bad':''}">今天还可以花<b>${S.income?rm(c.can):'RM —'}</b>${S.income?`本月还剩 ${rm(c.left)}，还有 ${c.days} 天<div class="bar"><i style="width:${used}%"></i></div>可用预算已花 ${Math.round(used)}%`:'先到“本月”填写收入'}</div>
+<div class="grid">${[['收入',S.income,'#16704c'],['支出',c.spent,'#b4471b'],['账单',c.bills,'#2861ad'],['存钱',S.save,'#87600a']].map(t=>`<div class="tile" >${t[0]}<b>${rm(t[1])}</b></div>`).join('')}</div>
+${garden(c)}${score(c)}<h2>记一笔</h2><div class="box"><div class="chips">${cats.map((k,i)=>`<button data-do="cat" data-i="${i}" aria-pressed="${i===pick}">${ic[i]} ${k}</button>`).join('')}</div><input id="a" type="number" inputmode="decimal" placeholder="金额 (RM)"><input id="n" placeholder="备注（可不填）"><button class="go" data-do="add">记下来</button></div>
+<h2>钱花在哪</h2><div class="box"><div class="donut" style="background:conic-gradient(${c.spent?parts:'var(--line) 0 100%'})"><span>${rm(c.spent)}</span></div>${sums.map((v,i)=>v?`<div class="row"><span><i class="dot" style="background:${col[i]}"></i>${cats[i]}</span><span>${rm(v)}</span></div>`:'').join('')||'记第一笔后，这里会出现彩色图表。'}</div>
+<h2>还没付的账单</h2><div class="box">${due.map(b=>`<div class="row"><span>${esc(b.n)}<small>每月 ${b.due} 号</small></span><span>${rm(b.a)}</span></div>`).join('')||'目前没有未付账单。到“账单”可以添加。'}</div>
+<h2>${S.goal?esc(S.goal):'我的目标'}</h2><div class="box">${S.target?`已存 ${rm(S.saved)} / ${rm(S.target)}<div class="bar"><i style="width:${goal}%;background:#d9a441"></i></div>完成 ${Math.floor(goal)}%`:'到“本月”设置一个想达成的目标。'}</div>
+<h2>买之前问一下</h2><div class="box"><input id="p" type="number" inputmode="decimal" placeholder="想买的东西多少钱？"><button data-do="ask">能买吗</button><p id="ans" role="status"></p></div>
+<h2>本月记录</h2><div class="box">${c.logs.slice().reverse().map(l=>`<div class="row"><span>${ic[cats.indexOf(l.c)]||''} ${esc(l.c)} ${esc(l.n)}<small>${l.d}</small></span><span>${rm(l.a)} <button data-do="del" data-i="${l.id}">删除</button></span></div>`).join('')||'还没有记录。'}</div>`},
 bills(c){const total=S.bills.reduce((a,b)=>a+b.a,0);
 return `<h2>账单与订阅</h2><div class="box">每月大约 ${rm(total)}<small>一年大约 ${rm(total*12)}</small></div>
 <div class="box">${S.bills.map(b=>{const p=b.paid[c.m]!=null,st=p?['已付','teal']:c.day>b.due?['逾期','red']:b.due-c.day<=5?['快到期','sun']:['未付','sub'];
@@ -101,12 +200,12 @@ month(c){const pct=S.target?Math.min(100,S.saved/S.target*100):0;
 return `<h2>本月总结</h2><div class="box">${[['收入',S.income],['存钱',S.save],['账单与订阅',c.bills],['日常开销',c.spent],['剩下',c.left]].map(r=>`<div class="row"><span>${r[0]}</span><span>${rm(r[1])}</span></div>`).join('')}</div>
 <h2>钱花在哪</h2><div class="box">${cats.map(k=>{const v=c.logs.filter(l=>l.c===k).reduce((a,l)=>a+l.a,0);return v?`${k} ${rm(v)}<div class="bar"><i style="width:${v/c.spent*100}%"></i></div>`:''}).join('')||'记账后这里会显示分类。'}</div>
 <h2>我的目标${S.goal?'：'+esc(S.goal):''}</h2><div class="box">已存 ${rm(S.saved)} / ${rm(S.target)}<div class="bar"><i style="width:${pct}%;background:var(--sun)"></i></div>完成 ${Math.floor(pct)}%</div>
-<h2>设置</h2><div class="box">${[['income','每月收入'],['save','这个月打算存'],['goal','目标名称'],['target','目标金额'],['saved','目前已存']].map(([k,t])=>`<label><small>${t}</small><input id="s_${k}" ${k==='goal'?'':'type="number" inputmode="decimal"'} value="${esc(S[k]||'')}"></label>`).join('')}<button class="go" data-do="set">保存设置</button></div>`}
+<h2>备份与恢复</h2><div class="box"><button data-do="backup">生成备份文字</button><textarea id="bk" rows="3" aria-label="备份文字" placeholder="把备份文字复制保存；恢复时贴在这里"></textarea><button data-do="restore">从上面的文字恢复</button><p id="bkm" role="status"></p></div><h2>设置</h2><div class="box">${[['income','每月收入'],['save','这个月打算存'],['goal','目标名称'],['target','目标金额'],['saved','目前已存']].map(([k,t])=>`<label><small>${t}</small><input id="s_${k}" ${k==='goal'?'':'type="number" inputmode="decimal"'} value="${esc(S[k]||'')}"></label>`).join('')}<button class="go" data-do="set">保存设置</button></div>`}
 };
 function render(){
  $('app').innerHTML=(failed?'<p role="alert">这个浏览器无法保存资料，关闭后会消失。</p>':'')+views[tab](calc());
  $('nav').hidden=tab==='welcome'||tab==='guide';
- $('nav').innerHTML=[['home','🏠 今天'],['bills','🧾 账单'],['month','📅 本月']].map(([k,t])=>`<button data-tab="${k}" aria-current="${k===tab}">${t}</button>`).join('')
+ $('nav').innerHTML=[['home','今天'],['bills','账单'],['month','本月'],['car','买车'],['house','房子']].map(([k,t])=>`<button data-tab="${k}" aria-current="${k===tab}">${svg(navIcons[k])}${t}</button>`).join('')
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -123,9 +222,12 @@ document.addEventListener('click',e=>{
   if(step<3)step++;save();scrollTo(0,0);return}
  if(b.dataset.do==='editme'){editing=true;render();return}
  if(b.dataset.do==='saveme'){const n=$('me').value.trim();if(!n)return $('me').focus();S.name=n;editing=false;tab=S.income?'home':'guide';step=1;save();scrollTo(0,0);return}
+ if(b.dataset.do==='zero'){S.zero=[...(S.zero||[]),calc().today];party();save();return}
+ if(b.dataset.do==='backup'){$('bk').value=JSON.stringify(S);$('bk').select();$('bkm').textContent='请长按全选，复制后存到备忘录。';return}
+ if(b.dataset.do==='restore'){try{const d=clean(JSON.parse($('bk').value));if(!b.dataset.sure){b.dataset.sure=1;b.textContent='再按一次：覆盖现在的资料';return}S=d;save()}catch(x){$('bkm').textContent='备份文字不完整，请重新复制。'}return}
  if(b.dataset.do==='cat'){pick=i;b.parentNode.querySelectorAll('button').forEach(v=>v.setAttribute('aria-pressed',v===b));return}
  switch(b.dataset.do){
-  case'add':if(!num('a'))return $('a').focus();S.logs.push({id:Date.now(),d:c.today,a:num('a'),c:cats[pick],n:$('n').value});break;
+  case'add':if(!num('a'))return $('a').focus();S.logs.push({id:Date.now(),d:c.today,a:num('a'),c:cats[pick],n:$('n').value});party();break;
   case'ask':{const p=num('p');if(!p)return;$('ans').textContent=!S.income?'先到“本月”填写收入。':p<=c.can?'可以买，在今天的额度内。':p<=c.left?'超过今天的额度。买了之后，接下来几天要省一点。':'这个月的预算不够，建议先等一等。';return}
   case'del':S.logs=S.logs.filter(v=>v.id!==i);break;
   case'bill':{const n=$('bn').value.trim(),due=Math.round(num('bd'));if(!n||!num('ba')||due<1||due>31)return $('bn').focus();S.bills.push({id:Date.now(),n,a:num('ba'),due,paid:{}});break}
@@ -135,6 +237,13 @@ document.addEventListener('click',e=>{
   default:return
  }
  save()
+});
+document.addEventListener('input',e=>{
+ const k=e.target.dataset.k;if(!k)return;
+ const v=Math.max(0,parseFloat(e.target.value)||0),[g,f]=k.split('.');
+ if(f)S[g]={...S[g],[f]:v};else S[g]=v;
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(x){failed=true}
+ for(const id of ['car','house','rent']){const el=$('r_'+id);if(el&&document.body.contains(el))el.innerHTML=result(id)}
 });
 document.addEventListener('change',e=>{
  if(e.target.id!=='pic'||!e.target.files[0])return;
